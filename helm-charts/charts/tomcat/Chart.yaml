@@ -1,0 +1,6 @@
+apiVersion: v2
+name: tomcat
+description: Deploy the official Apache Tomcat image to Kubernetes.
+type: application
+version: 0.1.0
+appVersion: "10.1-jre21-temurin-noble"

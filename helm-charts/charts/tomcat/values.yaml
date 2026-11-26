@@ -1,0 +1,35 @@
+replicaCount: 1
+
+image:
+  repository: docker.io/library/tomcat
+  # Leave the tag empty to use the appVersion from Chart.yaml.
+  tag: ""
+  digest: ""
+  pullPolicy: Always
+
+imagePullSecrets: []
+
+containerPort: 8080
+service:
+  type: ClusterIP
+  port: 8080
+
+nodeSelector:
+  kubernetes.io/os: linux
+
+readinessProbe:
+  tcpSocket:
+    port: http
+  periodSeconds: 5
+livenessProbe:
+  tcpSocket:
+    port: http
+  initialDelaySeconds: 10
+  periodSeconds: 10
+
+resources:
+  requests:
+    cpu: 100m
+    memory: 256Mi
+  limits:
+    memory: 512Mi
