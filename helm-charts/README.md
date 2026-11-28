@@ -1,6 +1,6 @@
 # NGINX and Apache Tomcat Helm charts
 
-The charts work independently and deploy the official NGINX and Apache Tomcat container images. Each chart creates a Deployment and a ClusterIP Service on Linux Kubernetes nodes.
+The charts work independently and deploy the official NGINX and Apache Tomcat container images. Each chart creates a Deployment and a ClusterIP Service on Linux Kubernetes node.
 
 | Chart | Default image | Port |
 | --- | --- | --- |
