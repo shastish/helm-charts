@@ -9,30 +9,37 @@ pipeline {
     environment {
         AWS_REGION = 'ap-southeast-2'
         EKS_CLUSTER = 'eks-helm-deploy'
-        CHART_DIR = 'helm-charts/charts/nginx'
-        NAMESPACE = 'nginx'
+        NAMESPACE = 'jenkins-apps'
     }
 
     stages {
         stage('Checkout') {
             steps {
-                checkout scm
+                checkout([
+                    $class: 'GitSCM',
+                    branches: [[name: '*/main']],
+                    userRemoteConfigs: [[url: 'https://github.com/shastish/helm-charts.git']],
+                    extensions: [
+                        [$class: 'SparseCheckoutPaths', sparseCheckoutPaths: [[path: 'helm-charts/charts']]]
+                    ]
+                ])
             }
         }
 
-        stage('Validate chart') {
+        stage('Validate charts') {
             steps {
                 sh '''
                     set -eu
                     export PATH="/usr/local/bin:$PATH"
-
-                    helm dependency build "$CHART_DIR"
-                    helm lint "$CHART_DIR"
+                    for chart in helm-charts/charts/nginx helm-charts/charts/tomcat helm-charts/charts/apache helm-charts/charts/redis; do
+                        helm dependency build "$chart"
+                        helm lint "$chart" --strict
+                    done
                 '''
             }
         }
 
-        stage('Deploy NGINX') {
+        stage('Deploy applications') {
             steps {
                 sh '''
                     set -eu
@@ -43,10 +50,18 @@ pipeline {
                     trap 'rm -f "$KUBECONFIG"; rmdir "$kubeconfig_dir"' EXIT
 
                     aws eks update-kubeconfig --region "$AWS_REGION" --name "$EKS_CLUSTER" --kubeconfig "$KUBECONFIG"
+                    kubectl create namespace "$NAMESPACE" --dry-run=client -o yaml | kubectl apply -f -
 
-                    helm upgrade --install nginx "$CHART_DIR" --namespace "$NAMESPACE" --wait --rollback-on-failure --timeout 5m
+                    for app in nginx tomcat apache redis; do
+                        helm upgrade --install "$app" "helm-charts/charts/$app" \
+                            --namespace "$NAMESPACE" \
+                            --wait --rollback-on-failure --timeout 5m
+                    done
 
                     helm status nginx --namespace "$NAMESPACE"
+                    helm status tomcat --namespace "$NAMESPACE"
+                    helm status apache --namespace "$NAMESPACE"
+                    helm status redis --namespace "$NAMESPACE"
                     kubectl get deployments,pods,services -n "$NAMESPACE"
                 '''
             }
