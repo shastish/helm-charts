@@ -50,18 +50,20 @@ pipeline {
                     trap 'rm -f "$KUBECONFIG"; rmdir "$kubeconfig_dir"' EXIT
 
                     aws eks update-kubeconfig --region "$AWS_REGION" --name "$EKS_CLUSTER" --kubeconfig "$KUBECONFIG"
-                    kubectl create namespace "$NAMESPACE" --dry-run=client -o yaml | kubectl apply -f -
 
+                    mkdir -p rendered
                     for app in nginx tomcat apache redis; do
-                        helm upgrade --install "$app" "helm-charts/charts/$app" \
-                            --namespace "$NAMESPACE" \
-                            --wait --rollback-on-failure --timeout 5m
+                        helm template "$app" "helm-charts/charts/$app" \
+                            --namespace "$NAMESPACE" > "rendered/$app.yaml"
                     done
 
-                    helm status nginx --namespace "$NAMESPACE"
-                    helm status tomcat --namespace "$NAMESPACE"
-                    helm status apache --namespace "$NAMESPACE"
-                    helm status redis --namespace "$NAMESPACE"
+                    kubectl --namespace "$NAMESPACE" apply --dry-run=server -f rendered/
+                    kubectl --namespace "$NAMESPACE" apply -f rendered/
+
+                    for app in nginx tomcat apache redis; do
+                        kubectl --namespace "$NAMESPACE" rollout status "deployment/$app" --timeout=5m
+                    done
+
                     kubectl get deployments,pods,services -n "$NAMESPACE"
                 '''
             }

@@ -62,10 +62,10 @@ helm template redis ./charts/redis --namespace jenkins-apps
 
 The Jenkins agent must provide Helm, kubectl, and AWS CLI on `PATH`, plus AWS credentials that may call `eks:DescribeCluster` and the Kubernetes access needed to deploy workloads.
 
-In Jenkins, configure the `linux-ec2` label and add AWS credentials to the pipeline environment or to an AWS credentials provider. The pipeline creates an isolated kubeconfig with:
+In Jenkins, configure the `linux-ec2` label and add AWS credentials to the pipeline environment or to an AWS credentials provider. The `jenkins-apps` namespace must already exist; create it with an administrator account before running the pipeline. The Jenkins identity needs permission to manage Deployments and Services and to read Pods and Events in that namespace.
 
 ```bash
 aws eks update-kubeconfig --region ap-southeast-2 --name eks-helm-deploy
 ```
 
-The AWS identity also must be mapped in the EKS `aws-auth` ConfigMap or EKS access entry, and it must allow creating deployments and services in the `jenkins-apps` namespace. The pipeline creates that namespace and deploys `nginx`, `tomcat`, `apache`, and `redis`.
+Map the AWS identity in the EKS `aws-auth` ConfigMap or an EKS access entry. The pipeline renders each chart with `helm template` and applies the manifests with `kubectl`; it does not create the namespace or store Helm release history. It deploys `nginx`, `tomcat`, `apache`, and `redis`.
