@@ -1,0 +1,55 @@
+pipeline {
+    agent { label 'linux-ec2' }
+
+    options {
+        skipDefaultCheckout()
+        disableConcurrentBuilds()
+    }
+
+    environment {
+        AWS_REGION = 'ap-southeast-2'
+        EKS_CLUSTER = 'eks-helm-deploy'
+        CHART_DIR = 'helm-charts/charts/nginx'
+        NAMESPACE = 'nginx'
+    }
+
+    stages {
+        stage('Checkout') {
+            steps {
+                checkout scm
+            }
+        }
+
+        stage('Validate chart') {
+            steps {
+                sh '''
+                    set -eu
+                    export PATH="/usr/local/bin:$PATH"
+
+                    helm dependency build "$CHART_DIR"
+                    helm lint "$CHART_DIR"
+                '''
+            }
+        }
+
+        stage('Deploy NGINX') {
+            steps {
+                sh '''
+                    set -eu
+                    export PATH="/usr/local/bin:$PATH"
+
+                    kubeconfig_dir="$(mktemp -d)"
+                    export KUBECONFIG="$kubeconfig_dir/config"
+                    trap 'rm -f "$KUBECONFIG"; rmdir "$kubeconfig_dir"' EXIT
+
+                    aws eks update-kubeconfig --region "$AWS_REGION" --name "$EKS_CLUSTER" --kubeconfig "$KUBECONFIG"
+
+                    helm upgrade --install nginx "$CHART_DIR" --namespace "$NAMESPACE" --wait --rollback-on-failure --timeout 5m
+
+                    helm status nginx --namespace "$NAMESPACE"
+                    kubectl get deployments,pods,services -n "$NAMESPACE"
+                '''
+            }
+        }
+    }
+}
